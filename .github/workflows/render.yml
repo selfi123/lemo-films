@@ -1,0 +1,92 @@
+name: render-film
+
+# Renders a film from films/<name>/ in the cloud (no local CPU/RAM needed).
+# - every push to main that touches a film re-renders it
+# - or run it by hand: Actions -> render-film -> Run workflow
+# The finished MP4 is attached to the run as the artifact "film-<name>".
+
+on:
+  workflow_dispatch:
+    inputs:
+      film:
+        description: "Film folder under films/"
+        default: same_job_three_people
+        required: true
+  push:
+    branches: [main]
+    paths:
+      - "films/**"
+      - ".github/workflows/render.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      LEMO_COMMIT: 439b98af08b04400f8fd8a8dd19cd773c0c96532
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: System tools (ffmpeg, sox)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg sox
+
+      - name: Python audio libs
+        run: python3 -m pip install --quiet numpy scipy soundfile
+
+      - name: Lemo-Opuscar toolchain + headless Chromium
+        run: |
+          set -e
+          git init _lib
+          cd _lib
+          git remote add origin https://github.com/lemomo-ai/lemo-opuscar.git
+          git fetch --depth 1 origin "$LEMO_COMMIT"
+          git checkout -q FETCH_HEAD
+          npm install --no-audit --no-fund --omit=dev
+          node node_modules/playwright-core/cli.js install --with-deps chromium-headless-shell
+
+      - name: Mix the sound (voice + score + foley)
+        env:
+          LIB: ${{ github.workspace }}/_lib
+        run: |
+          set -e
+          F="films/${{ inputs.film || 'same_job_three_people' }}"
+          test -f "$F/index.html"
+          python3 "$F/mix.py"
+
+      - name: Render picture (1080x1920, 24 fps)
+        env:
+          LIB: ${{ github.workspace }}/_lib
+        run: |
+          set -e
+          F="$PWD/films/${{ inputs.film || 'same_job_three_people' }}"
+          node _lib/core/render/video.mjs "$F" --fps 24 --workers 3 --size 1080x1920 --out "$F/out/video.mp4"
+
+      - name: Mux picture + sound (-14 LUFS)
+        env:
+          LIB: ${{ github.workspace }}/_lib
+        run: |
+          set -e
+          F="films/${{ inputs.film || 'same_job_three_people' }}"
+          sh _lib/core/render/mux.sh "$F/out/video.mp4" "$F/out/mix.wav" "$F/out/${{ inputs.film || 'same_job_three_people' }}.mp4" 24
+          ls -la "$F/out"
+
+      - name: Upload the finished film
+        uses: actions/upload-artifact@v4
+        with:
+          name: film-${{ inputs.film || 'same_job_three_people' }}
+          path: films/*/out/*.mp4
+          if-no-files-found: error
+          retention-days: 30
