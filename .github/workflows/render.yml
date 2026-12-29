@@ -1,17 +1,17 @@
 name: render-film
 
 # Renders a film from films/<name>/ in the cloud (no local CPU/RAM needed).
-# - every push to main that touches a film re-renders it
-# - or run it by hand: Actions -> render-film -> Run workflow
+# - every push to main that touches a film re-renders the film(s) it touched (last one wins)
+# - or run it by hand: Actions -> render-film -> Run workflow, with an optional "film" input
 # The finished MP4 is attached to the run as the artifact "film-<name>".
 
 on:
   workflow_dispatch:
     inputs:
       film:
-        description: "Film folder under films/"
-        default: same_job_three_people
-        required: true
+        description: "Film folder under films/ (empty = auto-detect from the last commit)"
+        default: ""
+        required: false
   push:
     branches: [main]
     paths:
@@ -29,6 +29,21 @@ jobs:
       LEMO_COMMIT: 439b98af08b04400f8fd8a8dd19cd773c0c96532
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Resolve which film to render
+        id: resolve
+        run: |
+          set -e
+          F="${{ inputs.film }}"
+          if [ -z "$F" ]; then
+            F=$(git diff --name-only HEAD~1 HEAD -- 'films/' | head -1 | cut -d/ -f2 || true)
+          fi
+          if [ -z "$F" ] || [ ! -f "films/$F/index.html" ]; then F=same_job_three_people; fi
+          test -f "films/$F/index.html"
+          echo "film=$F" >> "$GITHUB_OUTPUT"
+          echo "Rendering films/$F"
 
       - uses: actions/setup-node@v4
         with:
@@ -60,34 +75,36 @@ jobs:
       - name: Mix the sound (voice + score + foley)
         env:
           LIB: ${{ github.workspace }}/_lib
+          FILM: ${{ steps.resolve.outputs.film }}
         run: |
           set -e
-          F="films/${{ inputs.film || 'same_job_three_people' }}"
-          test -f "$F/index.html"
-          python3 "$F/mix.py"
+          test -f "films/$FILM/index.html"
+          python3 "films/$FILM/mix.py"
 
       - name: Render picture (1080x1920, 24 fps)
         env:
           LIB: ${{ github.workspace }}/_lib
+          FILM: ${{ steps.resolve.outputs.film }}
         run: |
           set -e
-          F="$PWD/films/${{ inputs.film || 'same_job_three_people' }}"
+          F="$PWD/films/$FILM"
           node _lib/core/render/video.mjs "$F" --fps 24 --workers 3 --size 1080x1920 --out "$F/out/video.mp4"
 
       - name: Mux picture + sound (-14 LUFS)
         env:
           LIB: ${{ github.workspace }}/_lib
+          FILM: ${{ steps.resolve.outputs.film }}
         run: |
           set -e
-          F="films/${{ inputs.film || 'same_job_three_people' }}"
-          sh _lib/core/render/mux.sh "$F/out/video.mp4" "$F/out/mix.wav" "$F/out/${{ inputs.film || 'same_job_three_people' }}.mp4" 24
+          F="$PWD/films/$FILM"
+          sh _lib/core/render/mux.sh "$F/out/video.mp4" "$F/out/mix.wav" "$F/out/$FILM.mp4" 24
           rm -f "$F/out/video.mp4" "$F/out/mix.wav"      # only the finished film goes into the artifact
           ls -la "$F/out"
 
       - name: Upload the finished film
         uses: actions/upload-artifact@v4
         with:
-          name: film-${{ inputs.film || 'same_job_three_people' }}
+          name: film-${{ steps.resolve.outputs.film }}
           path: films/*/out/*.mp4
           if-no-files-found: error
           retention-days: 30

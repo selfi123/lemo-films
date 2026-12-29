@@ -5,7 +5,7 @@ Films made with [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar), rende
 ## How it works
 
 - Each film lives in `films/<name>/`: `index.html` + JS (pure function of `t`), fonts, voice lines, `mix.py`.
-- Pushing to `main` (or **Actions → render-film → Run workflow**) starts a fresh Ubuntu runner that:
+- Pushing to `main` (or **Actions → render-film → Run workflow**, optionally with a `film` name; on push the film is auto-detected from the last commit) starts a fresh Ubuntu runner that:
   1. installs Node 22, Python 3.12, ffmpeg, sox, the audio Python libs;
   2. clones Lemo-Opuscar at a pinned commit and installs headless Chromium;
   3. runs `mix.py` (voice + score + foley → `out/mix.wav`);
@@ -19,3 +19,4 @@ Films made with [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar), rende
 | folder | title |
 |---|---|
 | `same_job_three_people` | Same job. Three people. — 36.8 s, 1080×1920 |
+| `the_empty_boat` | The Empty Boat. — 42.5 s, 1080×1920 |
