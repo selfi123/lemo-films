@@ -81,6 +81,7 @@ jobs:
           set -e
           F="films/${{ inputs.film || 'same_job_three_people' }}"
           sh _lib/core/render/mux.sh "$F/out/video.mp4" "$F/out/mix.wav" "$F/out/${{ inputs.film || 'same_job_three_people' }}.mp4" 24
+          rm -f "$F/out/video.mp4" "$F/out/mix.wav"      # only the finished film goes into the artifact
           ls -la "$F/out"
 
       - name: Upload the finished film
