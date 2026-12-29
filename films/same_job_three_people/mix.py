@@ -73,9 +73,9 @@ for t, d, p in [(7.9, 0.55, -0.2), (10.75, 0.6, 0.1), (13.2, 0.5, -0.15), (18.4,
 
 def rumble(t0, t1, lvl=0.10, f0=110, wob=5.5, seed=3):
     """effort: low brown noise with a slower hand-pushed surge"""
-    n = int((t1 - t0) * SR); m = int(t0 * SR)
+    n = int(round((t1 - t0) * SR)); m = int(t0 * SR)
     r = np.random.default_rng(seed)
-    x = lp(brown(n), 190, 2) * 6.0
+    x = lp(brown(t1 - t0), 190, 2)[:n] * 2.4
     env = np.minimum(1, np.arange(n) / (0.25 * SR)) * np.minimum(1, (n - np.arange(n)) / (0.3 * SR))
     surge = 0.62 + 0.38 * np.sin(np.cumsum(2 * np.pi * (wob + 0.6 * np.sin(np.arange(n) / SR * 1.7)) / SR))
     seg = x * env * surge * lvl
@@ -109,7 +109,7 @@ fadd(thump(0.9, 74), 12.02, 0.13, -0.3)
 # "?" pop, lightbulb ding, sparkle
 fadd(click(pitch=1.5, v=1.0), 19.90, 0.11, 0.05)
 fadd(whoosh(0.18, 1.0), 19.88, 0.05, 0.1)
-fadd(ding(0.55, v=0.5), 21.80, 0.16, 0.1)
+fadd(ding(0.5), 21.80, 0.16, 0.1)
 for i, f in enumerate([2093, 2637, 3136, 4186]):
     fadd(np.sin(2 * np.pi * f * np.arange(int(0.3 * SR)) / SR) * np.exp(-np.arange(int(0.3 * SR)) / (0.07 * SR)) * 0.35, 21.84 + i * 0.055, 0.11, 0.1 + 0.1 * i)
 # rollers pop in
@@ -124,9 +124,9 @@ fadd(thump(1.0, 62), 25.28, 0.20, 0.0)
 fadd(click(pitch=0.8, v=1.0), 25.28, 0.10, 0.0)
 fadd(thump(1.0, 56), 25.60, 0.20, 0.05)
 # rolling: low rumble + wooden knocks as the rollers turn
-n = int((28.85 - 25.62) * SR); m = int(25.62 * SR)
+rd = 28.85 - 25.62; n = int(round(rd * SR)); m = int(25.62 * SR)
 r = np.random.default_rng(77)
-x = lp(brown(n), 130, 2) * 7.0
+x = lp(brown(rd), 130, 2)[:n] * 2.4
 env = np.minimum(1, np.arange(n) / (0.25 * SR)) * np.minimum(1, (n - np.arange(n)) / (0.35 * SR))
 mod = 0.65 + 0.35 * np.abs(np.sin(np.cumsum(2 * np.pi * 7.0 / SR * (1 + 0.25 * (np.arange(n) / SR) / 3.2))))
 seg = x * env * mod * 0.115
@@ -139,7 +139,7 @@ while tk < 28.8:
 # summit arrival
 fadd(thump(1.0, 58), 28.78, 0.22, 0.25)
 fadd(click(pitch=1.1, v=1.0), 28.80, 0.12, 0.25)
-fadd(ding(0.7, v=0.55), 28.82, 0.14, 0.25)
+fadd(ding(0.55), 28.82, 0.14, 0.25)
 
 # wipe to the end card: a paper slide + thud
 fadd(whoosh(0.55, 1.0), 29.92, 0.13, 0.0)
@@ -256,7 +256,7 @@ music = music - mid * (0.55 * speak)[:, None]
 music *= (1 - 0.45 * speak)[:, None]
 rms = lambda x, m: np.sqrt(np.mean(x[m] ** 2) + 1e-12)
 on = speak > 0.5
-vg = 10 ** (10 / 20) * rms(music.mean(1), on) / rms(voice.mean(1), voice.mean(1) != 0)
+vg = 10 ** (16 / 20) * rms(music.mean(1), on) / rms(voice.mean(1), voice.mean(1) != 0)
 voice *= vg
 mix = voice + music + fol * (1 - 0.35 * speak)[:, None]
 
@@ -269,4 +269,4 @@ sf.write(os.path.join(HERE, 'out', 'mix.wav'), mix.astype(np.float32), SR)
 db = lambda x: 20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-12)
 print('mix', mix.shape, 'peak', round(float(np.abs(mix).max()), 3),
       '| voice vs music (speaking) dB', round(db(voice.mean(1)[on]) - db(music.mean(1)[on]), 1),
-      '| voice vs music (gaps) dB', round(db(voice.mean(1)[on]) - db(music.mean(1)[~speak]), 1))
+      '| voice vs music (gaps) dB', round(db(voice.mean(1)[on]) - db(music.mean(1)[speak < 0.01]), 1))
