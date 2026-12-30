@@ -1,0 +1,67 @@
+name: render-stills
+
+# QA stills from films/<name>/ in the cloud (no local browser needed).
+# Actions -> render-stills -> Run workflow:  film = bouncing_ball, times = "1.5 3.0 6.5 ..."
+# Artifact "stills-<film>" holds t_<time>.jpg (1080x1920) from core/render/still.mjs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      film:
+        description: "Film folder under films/"
+        default: "bouncing_ball"
+        required: true
+      times:
+        description: "Space-separated times in seconds"
+        default: "1.0 3.0 4.6 6.5 7.2 9.0 11.0"
+        required: true
+      clean:
+        description: "1 = no gate/subtitles"
+        default: "0"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  stills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LEMO_COMMIT: 439b98af08b04400f8fd8a8dd19cd773c0c96532
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Lemo-Opuscar toolchain + headless Chromium
+        run: |
+          set -e
+          git init _lib
+          cd _lib
+          git remote add origin https://github.com/lemomo-ai/lemo-opuscar.git
+          git fetch --depth 1 origin "$LEMO_COMMIT"
+          git checkout -q FETCH_HEAD
+          npm install --no-audit --no-fund --omit=dev
+          node node_modules/playwright-core/cli.js install --with-deps chromium-headless-shell
+
+      - name: Render stills
+        env:
+          FILM: ${{ inputs.film }}
+          TIMES: ${{ inputs.times }}
+        run: |
+          set -e
+          Q=""; if [ "${{ inputs.clean }}" = "1" ]; then Q="--q clean=1"; fi
+          rm -rf out/stills && mkdir -p out/stills
+          node _lib/core/render/still.mjs "films/$FILM" $TIMES $Q --out out/stills --size 1080x1920
+          ls -la out/stills
+
+      - name: Upload stills
+        uses: actions/upload-artifact@v4
+        with:
+          name: stills-${{ inputs.film }}
+          path: out/stills/*.jpg
+          if-no-files-found: error
+          retention-days: 14
