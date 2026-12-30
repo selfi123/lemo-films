@@ -5,8 +5,12 @@ on:
     paths: [".github/workflows/ping.yml"]
 permissions: {}
 jobs:
-  ping:
-    runs-on: ubuntu-latest
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-22.04, ubuntu-24.04-arm, ubuntu-22.04-arm]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:
-      - run: echo "pong $(date -u)"
+      - run: echo "pong ${{ matrix.os }} $(date -u) $(uname -m)"
