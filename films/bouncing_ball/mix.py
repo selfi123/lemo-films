@@ -200,7 +200,8 @@ for si, name in enumerate(CHART):
     lh = 'piano' if p == 'kara' else 'honky_tonk'
     for b in (0, 2):
         ev.append((t0 + b * BEAT, lh, root + 12, 0.30, 0.56, -0.20, 0.58))
-        ev.append((t0 + (b + 1) * BEAT, lh, chord, 0.26, 0.46, 0.20, 0.52))
+        for j, q in enumerate(chord):
+            ev.append((t0 + (b + 1) * BEAT + j * 0.011, lh, q, 0.26, 0.46 - 0.02 * j, 0.20, 0.50))
     # a little pickup at the end of every second bar
     if si % 2 == 1 and p in ('slide', 'theater', 'title'):
         for j, q in enumerate([0.5, 0.5]):
