@@ -406,23 +406,24 @@ function drawEndCard(t) {
     drawHop(t, sp, [38.42, 38.82, 39.22, 39.62], r1, { slot: 0.40, hopH: 86, topY: 820, seed: 1770, endHop: 96, alpha: clamp((40.0 - t) / 0.2) });
   }
 
-  // 5) The future of music was a dot.
-  const lineA = ['The future of music'], lineB = ['was', 'a', 'dot.'];
+  // 5) The future of music was a dot.  (the big ACC dot is the full stop)
+  const lineA = ['The future of music'], lineB = ['was a dot'];
   const sA = 96, wA = lyricLayout(540, 1470, sA, 0, lineA, 'CB'), wB = lyricLayout(540, 1586, sA, 0, lineB, 'CB');
   const tSt = 40.2, tW = [...wA, ...wB];
   tW.forEach((W, k) => writeText(W.w, W.x, W.y, { font: 'CB', size: sA, align: 'center', col: k === tW.length - 1 ? ACC : INK, p: clamp((t - (tSt + k * 0.045)) / 0.26) }));
   {
-    const sp = tW.map(W => ({ x: W.x, y: W.y - sA * 0.64 - r1 * 0.9 }));
-    drawHop(t, sp, tW.map((_, k) => 40.62 + k * 0.39), r1, { slot: 0.39, hopH: 92, drop: 0.4, topY: 1120, seed: 1790, endHop: 112 });
+    const r2 = 29, sp = tW.map(W => ({ x: W.x, y: W.y - sA * 0.64 - r2 * 0.9 }));
+    drawHop(t, sp, tW.map((_, k) => 40.62 + k * 0.39), r2, { slot: 0.39, hopH: 90, drop: 0.4, topY: 1120, seed: 1790, endHop: 0, alpha: clamp((43.12 - t) / 0.16) });
   }
-  // the dot itself: a big ACC full stop, popping in as the ball lands on "dot."
-  const Wd = wB[wB.length - 1], dx = Wd.x1 + 40, dy = 1586 - sA * 0.20;
-  const dp = eback(clamp((t - 42.86) / 0.3));
+  // the dot itself: a big ACC full stop after "dot", popping as the ball lands on the word
+  const T_DOT = 42.94;
+  const Wd = wB[wB.length - 1], dx = Wd.x1 + 38, dy = 1586 - sA * 0.19;
+  const dp = eback(clamp((t - T_DOT) / 0.3));
   if (dp > 0.02) {
-    const rr = 25 * dp * (1 + 0.06 * Math.sin((t - 42.86) * 7));
+    const rr = 26 * dp * (1 + 0.06 * Math.sin((t - T_DOT) * 7));
     ctx.save(); ctx.fillStyle = ACC; ctx.beginPath(); ctx.arc(dx, dy, rr, 0, TAU); ctx.fill(); ctx.restore();
-    ink(ell(dx, dy, 25 * dp, 25 * dp, 0, 0, TAU, 22), { w: 5.0, col: INK, seed: 1795, wob: 0.4, p: clamp(dp) });
-    for (let k = 0; k < 6; k++) { const a = -Math.PI * (0.1 + 0.8 * k / 5), r0 = 36 + 26 * clamp((t - 42.86) / 0.4); ink([[dx + Math.cos(a) * r0, dy + Math.sin(a) * r0], [dx + Math.cos(a) * (r0 + 20), dy + Math.sin(a) * (r0 + 20)]], { w: 5.0, col: k % 2 ? ACC : GOLD, alpha: clamp(1.2 - (t - 42.86) / 0.45), seed: 1796 + k, wob: 0.4 }); }
+    ink(ell(dx, dy, 26 * dp, 26 * dp, 0, 0, TAU, 22), { w: 5.0, col: INK, seed: 1795, wob: 0.4, p: clamp(dp) });
+    for (let k = 0; k < 6; k++) { const a = -Math.PI * (0.1 + 0.8 * k / 5), r0 = 37 + 26 * clamp((t - T_DOT) / 0.4); ink([[dx + Math.cos(a) * r0, dy + Math.sin(a) * r0], [dx + Math.cos(a) * (r0 + 20), dy + Math.sin(a) * (r0 + 20)]], { w: 5.0, col: k % 2 ? ACC : GOLD, alpha: clamp(1.2 - (t - T_DOT) / 0.45), seed: 1796 + k, wob: 0.4 }); }
   }
   writeText('Made in code · Lemo-Opuscar', 540, 1712, { font: 'CM', size: 36, align: 'center', col: INK2, p: clamp((t - 43.0) / 0.5) });
 }
