@@ -8,6 +8,14 @@ const SKIN = '#f6e4cc', DARK = '#2f2924', CREAM = '#fbf3e2';
 const WOOD = '#c9a06a', WOOD_DK = '#7a5a3c', GOLD = '#e9b64c';
 const NAVY = '#3f4a5a';
 
+// ---------- filled, inked shape (smooth spline) ----------
+function shape(pts, fill, o = {}) {
+  const P = o.raw ? pts : spline(pts, 1.8);
+  if (fill) { ctx.save(); ctx.globalAlpha *= (o.alpha ?? 1); ctx.fillStyle = fill; fillPoly(ctx, P); ctx.restore(); }
+  if (o.w) ink(P.concat([P[0], P[1]]), { raw: true, w: o.w, col: o.col ?? INK, seed: o.seed ?? 9, wob: o.wob ?? 0.45, alpha: o.alpha ?? 1 });
+  return P;
+}
+
 // ---------- the ball ----------
 function drawBall(x, y, r, sq = 0, seed = 1, alpha = 1, rot = 0) {
   const rx = r * (1 + 0.34 * sq), ry = r * (1 - 0.28 * sq);
