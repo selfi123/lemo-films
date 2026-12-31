@@ -2,7 +2,7 @@ name: render-stills
 
 # QA stills from films/<name>/ in the cloud (no local browser needed).
 # Actions -> render-stills -> Run workflow:  film = bouncing_ball, times = "1.5 3.0 6.5 ..."
-# Artifact "stills-<film>" holds t_<time>.jpg (1080x1920) from core/render/still.mjs.
+# Artifact "stills-<film>" holds t_<time>.jpg at the film's format (films/<film>/meta.json, else 1080x1920) from core/render/still.mjs.
 
 on:
   workflow_dispatch:
@@ -26,7 +26,7 @@ permissions:
 jobs:
   stills:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       LEMO_COMMIT: 439b98af08b04400f8fd8a8dd19cd773c0c96532
     steps:
@@ -54,8 +54,12 @@ jobs:
         run: |
           set -e
           Q=""; if [ "${{ inputs.clean }}" = "1" ]; then Q="--q clean=1"; fi
+          SIZE=1080x1920
+          if [ -f "films/$FILM/meta.json" ]; then
+            SIZE=$(python3 -c "import json;m=json.load(open('films/$FILM/meta.json'));print('%dx%d' % (int(m.get('width',1080)), int(m.get('height',1920))))")
+          fi
           rm -rf out/stills && mkdir -p out/stills
-          node _lib/core/render/still.mjs "films/$FILM" $TIMES $Q --out out/stills --size 1080x1920
+          node _lib/core/render/still.mjs "films/$FILM" $TIMES $Q --out out/stills --size "$SIZE"
           ls -la out/stills
 
       - name: Upload stills

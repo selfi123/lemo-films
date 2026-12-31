@@ -24,7 +24,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 120
     env:
       LEMO_COMMIT: 439b98af08b04400f8fd8a8dd19cd773c0c96532
     steps:
@@ -43,7 +43,15 @@ jobs:
           if [ -z "$F" ] || [ ! -f "films/$F/index.html" ]; then F=same_job_three_people; fi
           test -f "films/$F/index.html"
           echo "film=$F" >> "$GITHUB_OUTPUT"
-          echo "Rendering films/$F"
+          # per-film picture format from films/<film>/meta.json (portrait 1080x1920 / 24 fps / 3 workers if absent)
+          SIZE=1080x1920; FPS=24; WORKERS=3
+          if [ -f "films/$F/meta.json" ]; then
+            read SIZE FPS WORKERS <<< "$(python3 -c "import json;m=json.load(open('films/$F/meta.json'));print('%dx%d'%(int(m.get('width',1080)),int(m.get('height',1920))),int(m.get('fps',24)),int(m.get('workers',3)))")"
+          fi
+          echo "size=$SIZE" >> "$GITHUB_OUTPUT"
+          echo "fps=$FPS" >> "$GITHUB_OUTPUT"
+          echo "workers=$WORKERS" >> "$GITHUB_OUTPUT"
+          echo "Rendering films/$F at $SIZE, $FPS fps, $WORKERS workers"
 
       - uses: actions/setup-node@v4
         with:
@@ -81,23 +89,27 @@ jobs:
           test -f "films/$FILM/index.html"
           python3 "films/$FILM/mix.py"
 
-      - name: Render picture (1080x1920, 24 fps)
+      - name: Render picture
         env:
           LIB: ${{ github.workspace }}/_lib
           FILM: ${{ steps.resolve.outputs.film }}
+          SIZE: ${{ steps.resolve.outputs.size }}
+          FPS: ${{ steps.resolve.outputs.fps }}
+          WORKERS: ${{ steps.resolve.outputs.workers }}
         run: |
           set -e
           F="$PWD/films/$FILM"
-          node _lib/core/render/video.mjs "$F" --fps 24 --workers 3 --size 1080x1920 --out "$F/out/video.mp4"
+          node _lib/core/render/video.mjs "$F" --fps "$FPS" --workers "$WORKERS" --size "$SIZE" --out "$F/out/video.mp4"
 
       - name: Mux picture + sound (-14 LUFS)
         env:
           LIB: ${{ github.workspace }}/_lib
           FILM: ${{ steps.resolve.outputs.film }}
+          FPS: ${{ steps.resolve.outputs.fps }}
         run: |
           set -e
           F="$PWD/films/$FILM"
-          sh _lib/core/render/mux.sh "$F/out/video.mp4" "$F/out/mix.wav" "$F/out/$FILM.mp4" 24
+          sh _lib/core/render/mux.sh "$F/out/video.mp4" "$F/out/mix.wav" "$F/out/$FILM.mp4" "$FPS"
           rm -f "$F/out/video.mp4" "$F/out/mix.wav"      # only the finished film goes into the artifact
           ls -la "$F/out"
 
